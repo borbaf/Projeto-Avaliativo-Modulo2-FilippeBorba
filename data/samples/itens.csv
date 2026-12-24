@@ -1,0 +1,21 @@
+numero_controle_pncp,numero_item,descricao,material_ou_servico,categoria_item,quantidade,unidade_medida,valor_unitario_estimado,valor_total_estimado,sigiloso,situacao_item,tem_resultado,catalogo_codigo_item,criterio_julgamento
+00889834000108-1-000053/2023,1,Resenha de Notícia / Agenciamento de Informação / Sinopse / Recorte Notícia,Serviço,Não se aplica,3.0,UNIDADE,6769268.15,"20.307.804,45",False,Homologado,True,,Melhor técnica
+00119784000171-1-000036/2024,1,Assistência Médica - Hospitalar / Domiciliar complementar de Saúde / Convênio,Serviço,Não se aplica,2724.0,UNIDADE,"R$ 1.693,46",4612985.04,False,Homologado,True,,Menor preço
+00119784000171-1-000037/2024,1,Ponto De Acesso,Material,Não se aplica,40.0,Unidade  ,8897.79,"355.911,60",False,Homologado,True,,Menor preço
+00119784000171-1-000037/2024,2,Equipamento Wireless,Material,Não se aplica,1.0,Unidade  ,25995.0,"25.995,00",False,Homologado,True,,Menor preço
+00119784000171-1-000037/2024,3,"Serviços de Instalação, Transição e Configuração / Parametrização de Software",Serviço,Não se aplica,1.0,UND SERVIÇO TÉCNICO,"37,942.21",37942.21,False,Homologado,True,,Menor preço
+17383712000130-1-000024/2024,1,Tradução / interpretação simultânea / consecutiva,Serviço,Não se aplica,212.0,UNIDADE,177.37,37603.5,False,Homologado,True,,Menor preço
+17383712000130-1-000024/2024,2,Tradução / Interpretação Simultânea / Consecutiva,Serviço,Não se aplica,36.0,UNIDADE,228.25,8217.0,False,Homologado,True,,Menor preço
+17383712000130-1-000024/2024,3,Tradução / Interpretação Simultânea / Consecutiva,Serviço,Não se aplica," R$ 24,00 ",UNIDADE,237.32,5695.8,False,Homologado,True,,Menor preço
+00508903000188-1-000033/2025,1,Locação de Veículos - Leves / Pesados,Serviço,Não se aplica,145.0,UNIDADE,638.57,92592.65,False,Homologado,True,,Menor preço
+00508903000188-1-000033/2025,2,Locação de Veículos - Leves / Pesados,Serviço,Não se aplica,"R$ 60,00",UNIDADE,922.01,55320.6,False,Homologado,True,,Menor preço
+32580400000100-1-000059/2024,1,"Lote 1 - MONITOR 23.8 POLEGADAS
+
+Características:
+1)	O monitor mínimo 23” (vinte e três polegadas) com base de ajuste rotacional e de inclinação; 
+2)	Monitor de LED com tecnologia IPS;
+3)	Possuir ajuste de inclinação, altura mínima de 10 cm e rotação mínima de 90 graus, não serão aceitas adaptações com suportes de terceiros;
+4)	Taxa de proporção Widescreen (16:9); 
+5)	Suportar resolução mínima de 1920 x 1080;
+6)	Possuir contraste mínimo de 1000:1; 
+7)	Possuir no mínimo 02 (duas) interfaces de entrada do sinal de vídeo podendo ser do tipo, HDMI ou DP (Display Port); 

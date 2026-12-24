@@ -1,0 +1,15 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local credentials
+.env
+docs/env.local.ps1
+
+# Large data: raw extracts and pipeline output stay out of version control
+data/raw/
+output/
+*.log
