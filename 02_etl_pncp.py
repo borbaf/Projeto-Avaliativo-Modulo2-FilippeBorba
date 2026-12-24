@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-"""PNCP procurement ETL pipeline.
+r"""PNCP procurement ETL pipeline.
 
 Module 2, Sprint 1 (M2S04). The pipeline reads the three raw PNCP extracts
 without modifying them, applies the cleansing and business rules documented in
@@ -105,6 +104,7 @@ class RequiredKeyError(EtlError):
 
 
 # --------------------------------------------------------------- helpers
+
 def normalize_text(value: object) -> str | None:
     """Return a case and accent insensitive key for comparison.
 
@@ -302,7 +302,7 @@ def normalize_unit(value: object) -> str | None:
     key = normalize_text(value)
     if key is None or key in SENTINELS:
         return None
-    return UNIT_ALIASES.get(key, key.upper())
+    return UNIT_ALIASES.get(key.upper(), key.upper())
 
 
 def to_bool(value: object) -> bool:
@@ -614,7 +614,7 @@ def build_dimensions(compras: pd.DataFrame, itens: pd.DataFrame,
         "nome_mes": [MONTH_NAMES[month] for month in calendar.month],
         "ano_mes": calendar.strftime("%Y-%m"),
         "semana_iso": calendar.isocalendar().week.to_numpy().astype(int),
-        "dia_semana": calendar.dayofweek.to_numpy() + 1,
+        "dia_semana": calendar.day_of_week.to_numpy() + 1,
     })
 
     header = compras.drop_duplicates("numero_controle_pncp").copy()

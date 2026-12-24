@@ -25,6 +25,7 @@ def _load_module():
 
     Raises:
         FileNotFoundError: If the pipeline script is missing from the root.
+        ImportError: If the import spec cannot be built.
     """
     path = PROJECT_ROOT / "02_etl_pncp.py"
     if not path.exists():
@@ -39,6 +40,38 @@ def _load_module():
 
 
 etl = _load_module()
+
+
+@pytest.fixture(scope="module")
+def frames() -> dict[str, object]:
+    """Clean the three sample extracts and build dimensions and fact.
+
+    The fixture sits at module level on purpose: pytest 9 deprecates a
+    class scoped fixture written as an instance method, and the warning
+    becomes an error in pytest 10.
+
+    Returns:
+        Mapping with the cleaned frames, the dimensions and the fact.
+
+    Raises:
+        FileNotFoundError: If the sample folder or the pipeline is missing.
+        KeyError: If a sample lost an expected column.
+    """
+    if not SAMPLE_DIR.exists():
+        pytest.skip("data/samples not present, run 00_gerar_amostras.py first")
+    raw = etl.read_raw(SAMPLE_DIR)
+    resultados = etl.clean_resultados(raw["resultados"])
+    itens = etl.clean_itens(raw["itens"])
+    compras = etl.clean_compras(raw["compras"])
+    dims = etl.build_dimensions(compras, itens, resultados)
+    fact = etl.build_fact(resultados, itens, dims)
+    return {
+        "resultados": resultados,
+        "itens": itens,
+        "compras": compras,
+        "dims": dims,
+        "fact": fact,
+    }
 
 
 class TestParseNumber:
@@ -135,31 +168,18 @@ class TestLookups:
 
 
 class TestSamplesPipeline:
-    """End to end build over the versioned assay of 20 rows per extract."""
+    """End to end build over the versioned sample of 20 rows per extract."""
 
-    @pytest.fixture(scope="class")
-    def frames(self) -> dict[str, object]:
-        """Clean the three sample extracts and build dimensions and fact.
+    def test_samples_hold_twenty_records(self, frames: dict[str, object]) -> None:
+        """The versioned samples keep exactly twenty data records each.
 
-        Returns:
-            Mapping with the cleaned frames, the dimensions and the fact.
-
-        Raises:
-            FileNotFoundError: If the pipeline script is missing.
-            KeyError: If a sample lost an expected column.
+        Guards against a line based cut, which truncates a quoted field and
+        breaks the parser before any rule runs.
         """
-        if not SAMPLE_DIR.exists():
-            pytest.skip("data/samples not present, run the migration first")
-        raw = etl.read_raw(SAMPLE_DIR)
-        resultados = etl.clean_resultados(raw["resultados"])
-        itens = etl.clean_itens(raw["itens"])
-        compras = etl.clean_compras(raw["compras"])
-        dims = etl.build_dimensions(compras, itens, resultados)
-        fact = etl.build_fact(resultados, itens, dims)
-        return {
-            "resultados": resultados, "itens": itens, "compras": compras,
-            "dims": dims, "fact": fact,
-        }
+        for name in ("resultados", "itens", "compras"):
+            frame = frames[name]
+            assert isinstance(frame, pd.DataFrame), name
+            assert len(frame) == 20, f"{name} sample has {len(frame)} records"
 
     def test_seven_dimensions_built(self, frames: dict[str, object]) -> None:
         """The build produces the seven dimensions of the model."""
@@ -177,6 +197,7 @@ class TestSamplesPipeline:
             self, frames: dict[str, object]) -> None:
         """Every dimension carries a dense surrogate key."""
         dims = frames["dims"]
+        assert isinstance(dims, dict)
         for name, key in etl.IDENTITY_COLUMNS.items():
             frame = dims[name]
             assert frame[key].is_unique, f"{key} is not unique in {name}"
@@ -214,6 +235,7 @@ class TestSamplesPipeline:
             self, frames: dict[str, object]) -> None:
         """The origin column only holds the two documented values."""
         fact = frames["fact"]
+        assert isinstance(fact, pd.DataFrame)
         if fact.empty:
             pytest.skip("no fact rows survived the business rules in the sample")
         assert set(fact["origem_valor_total"].unique()) <= {"ARQUIVO", "RECALCULADO"}
@@ -227,7 +249,7 @@ class TestErrors:
         with pytest.raises(etl.MissingSourceFileError):
             etl.read_raw(tmp_path)
 
-    def test_missing_column_raises(self, tmp_path: Path) -> None:
+    def test_missing_column_raises(self) -> None:
         """A raw frame without the expected columns is rejected."""
         broken = pd.DataFrame({"numero_controle_pncp": ["a"]})
         with pytest.raises(KeyError):
