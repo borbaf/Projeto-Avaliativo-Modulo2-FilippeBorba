@@ -1,0 +1,40 @@
+# =============================================================================
+# docker-compose.yml - Infrastructure of the PNCP project (module 2, sprint 1)
+# Orchestrates the PostgreSQL database used by the whole project.
+# How to use: docker compose up -d
+#
+# Mirrors the module 1 compose file, with three deliberate differences:
+#   - host port 5433, because 5432 belongs to the module 1 container
+#   - a dedicated database name
+#   - the password is required, so a missing .env fails early instead of
+#     silently starting with a weak default
+# =============================================================================
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pncp_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DATABASE:-pncp_controladoria}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # The DDL is mounted in /docker-entrypoint-initdb.d because PostgreSQL
+      # runs every .sql file of that directory on the FIRST startup of the
+      # container (an empty data volume). It is not re-applied afterwards.
+      - ./01_criar_banco.sql:/docker-entrypoint-initdb.d/01_criar_banco.sql:ro
+      # The named volume keeps the data outside the container lifecycle.
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DATABASE:-pncp_controladoria}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+# Named volumes managed by Docker (default local driver).
+volumes:
+  postgres_data:
+    driver: local
