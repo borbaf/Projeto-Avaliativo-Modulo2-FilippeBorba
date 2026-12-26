@@ -16,7 +16,8 @@ Usage:
     python .\02_etl_pncp.py --raw .\data\raw --output .\output
 
 Environment variables:
-    PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD
+    POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, POSTGRES_PASSWORD,
+    POSTGRES_DATABASE, read by config.py from the .env file.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ import numpy as np
 import pandas as pd
 import psycopg2
 from psycopg2 import sql as pg_sql
+from config import POSTGRES_CONFIG
 
 LOGGER = logging.getLogger("etl_pncp")
 
@@ -89,6 +91,34 @@ MANDATORY_FACT_KEYS: tuple[str, ...] = (
 )
 PERSON_TYPES: frozenset[str] = frozenset({"PJ", "PF", "PE"})
 UNKNOWN_TEXT = "NAO INFORMADO"
+
+# Operational calendar window. Dates outside this range are sentinel
+# values published by the PNCP and never represent a real event.
+CALENDAR_START = pd.Timestamp("2000-01-01")
+CALENDAR_END = pd.Timestamp("2035-12-31")
+
+
+def sanitize_date_window(series: pd.Series, column: str) -> pd.Series:
+    """Null out dates outside the operational calendar window.
+
+    Args:
+        series: Datetime series already parsed.
+        column: Column name used in the log line.
+
+    Returns:
+        Series with out of window values replaced by NaT.
+
+    Raises:
+        None.
+    """
+    inside = series.between(CALENDAR_START, CALENDAR_END)
+    removed = int((series.notna() & ~inside).sum())
+    if removed:
+        valid = series[series.notna()]
+        LOGGER.warning(
+            "rule=date_out_of_window column=%s rows=%s min=%s max=%s",
+            column, removed, valid.min(), valid.max())
+    return series.where(inside)
 
 
 class EtlError(Exception):
@@ -412,10 +442,12 @@ def clean_resultados(frame: pd.DataFrame) -> pd.DataFrame:
     frame["nome_fornecedor"] = frame["nome_fornecedor"].map(clean_descriptive)
     frame["porte"] = frame["porte"].map(normalize_size)
 
-    frame["data_resultado"] = pd.to_datetime(
-        frame["data_resultado"].map(parse_date), errors="coerce")
-    frame["data_cancelamento"] = pd.to_datetime(
-        frame["data_cancelamento"].map(parse_date), errors="coerce")
+    frame["data_resultado"] = sanitize_date_window(
+        pd.to_datetime(frame["data_resultado"].map(parse_date), errors="coerce"),
+        "data_resultado")
+    frame["data_cancelamento"] = sanitize_date_window(
+        pd.to_datetime(frame["data_cancelamento"].map(parse_date), errors="coerce"),
+        "data_cancelamento")
 
     out_of_range = (
         frame["numero_item"].notna()
@@ -527,7 +559,8 @@ def clean_compras(frame: pd.DataFrame) -> pd.DataFrame:
         frame["valor_total_homologado"].map(parse_number), errors="coerce")
     for column in ("data_publicacao", "data_abertura_proposta",
                    "data_encerramento_proposta"):
-        frame[column] = pd.to_datetime(frame[column].map(parse_date), errors="coerce")
+        frame[column] = sanitize_date_window(
+            pd.to_datetime(frame[column].map(parse_date), errors="coerce"), column)
     return frame
 
 
@@ -605,6 +638,8 @@ def build_dimensions(compras: pd.DataFrame, itens: pd.DataFrame,
         compras["data_abertura_proposta"], compras["data_encerramento_proposta"],
     ]).dropna()
     calendar = pd.date_range(dates.min().date(), dates.max().date(), freq="D")
+    LOGGER.info("calendar_range=%s..%s days=%s",
+                calendar.min().date(), calendar.max().date(), len(calendar))
     dims["dim_tempo"] = pd.DataFrame({
         "sk_tempo": pd.to_numeric(calendar.strftime("%Y%m%d")).astype(int),
         "data": calendar.date,
@@ -660,10 +695,17 @@ def build_fact(resultados: pd.DataFrame, itens: pd.DataFrame,
         None. Discarded rows are counted and logged.
     """
     fact = resultados.copy()
+    lookup = itens.loc[itens["numero_item"].notna(), [
+        "numero_controle_pncp", "numero_item", "descricao", "unidade_medida",
+        "material_ou_servico", "quantidade_estimada",
+        "valor_unitario_estimado", "valor_total_estimado"]]
+    duplicated = int(lookup.duplicated(
+        ["numero_controle_pncp", "numero_item"]).sum())
+    if duplicated:
+        LOGGER.warning("rule=item_key_duplicated rows=%s", duplicated)
+    lookup = lookup.drop_duplicates(["numero_controle_pncp", "numero_item"])
     fact = fact.merge(
-        itens[["numero_controle_pncp", "numero_item", "descricao", "unidade_medida",
-               "material_ou_servico", "quantidade_estimada",
-               "valor_unitario_estimado", "valor_total_estimado"]],
+        lookup,
         on=["numero_controle_pncp", "numero_item"], how="left",
         validate="many_to_one")
     fact = fact.merge(
@@ -720,6 +762,10 @@ def build_fact(resultados: pd.DataFrame, itens: pd.DataFrame,
     missing_key = valid & fact[list(MANDATORY_FACT_KEYS)].isna().any(axis=1)
     if missing_key.any():
         LOGGER.warning("rule=missing_mandatory_key rows=%s", int(missing_key.sum()))
+        for key in MANDATORY_FACT_KEYS:
+            nulls_key = int((valid & fact[key].isna()).sum())
+            if nulls_key:
+                LOGGER.warning("rule=missing_key_detail key=%s rows=%s", key, nulls_key)
     valid = (valid & ~missing_key).to_numpy(dtype=bool)
 
     columns = [
@@ -811,7 +857,7 @@ def validate_fact(fact: pd.DataFrame) -> None:
 
 
 def open_connection() -> psycopg2.extensions.connection:
-    """Open a PostgreSQL connection from environment variables.
+    """Open a PostgreSQL connection using the project configuration.
 
     Returns:
         Open psycopg2 connection.
@@ -820,20 +866,19 @@ def open_connection() -> psycopg2.extensions.connection:
         EtlError: If credentials are missing or the server refuses the
             connection.
     """
-    user = os.getenv("PGUSER")
-    password = os.getenv("PGPASSWORD")
-    if not user or password is None:
-        raise EtlError("PGUSER and PGPASSWORD must be set in the environment")
-    try:
-        return psycopg2.connect(
-            host=os.getenv("PGHOST", "localhost"),
-            port=os.getenv("PGPORT", "5432"),
-            dbname=os.getenv("PGDATABASE", "pncp_controladoria"),
-            user=user,
-            password=password,
+    if not POSTGRES_CONFIG.get("user") or not POSTGRES_CONFIG.get("password"):
+        raise EtlError(
+            "POSTGRES_USER and POSTGRES_PASSWORD must be set in .env or in the environment"
         )
+    try:
+        return psycopg2.connect(**POSTGRES_CONFIG)
     except psycopg2.Error as exc:
-        raise EtlError(f"could not connect to PostgreSQL: {exc}") from exc
+        host = POSTGRES_CONFIG.get("host", "?")
+        port = POSTGRES_CONFIG.get("port", "?")
+        dbname = POSTGRES_CONFIG.get("dbname", "?")
+        raise EtlError(
+            f"could not connect to PostgreSQL at {host}:{port}/{dbname}: {exc}"
+        ) from exc
 
 
 def load_frame(conn: psycopg2.extensions.connection, cursor,
