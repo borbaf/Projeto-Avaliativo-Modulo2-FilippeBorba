@@ -13,3 +13,4 @@ docs/env.local.ps1
 data/raw/
 output/
 *.log
+*.zip
