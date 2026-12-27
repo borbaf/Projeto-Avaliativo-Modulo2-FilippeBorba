@@ -668,6 +668,8 @@ def build_dimensions(compras: pd.DataFrame, itens: pd.DataFrame,
         "data_publicacao", "data_abertura_proposta", "data_encerramento_proposta",
         "valor_total_estimado", "valor_total_homologado",
         "sk_orgao", "sk_modalidade", "sk_localidade"]].reset_index(drop=True)
+    for column in ("sk_orgao", "sk_modalidade", "sk_localidade"):
+        header[column] = header[column].astype("Int64")
     header.insert(0, "sk_compra", np.arange(1, len(header) + 1))
     for column in ("data_publicacao", "data_abertura_proposta",
                    "data_encerramento_proposta"):
