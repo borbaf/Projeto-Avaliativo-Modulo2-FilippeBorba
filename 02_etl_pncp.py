@@ -782,7 +782,7 @@ def build_fact(resultados: pd.DataFrame, itens: pd.DataFrame,
         "flag_item_comparavel", "perfil_gasto", "faixa_valor",
     ]
     fact = fact.loc[valid, columns].copy()
-    for column in (*MANDATORY_FACT_KEYS, "sk_compra", "sk_tempo"):
+    for column in (*MANDATORY_FACT_KEYS, "sk_item", "sk_compra", "sk_tempo"):
         fact[column] = fact[column].astype("Int64")
     LOGGER.info("rule=fact_rows_after_rules rows=%s", len(fact))
     return fact.reset_index(drop=True)
