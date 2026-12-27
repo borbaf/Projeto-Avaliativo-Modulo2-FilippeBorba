@@ -95,7 +95,7 @@ UNKNOWN_TEXT = "NAO INFORMADO"
 # Operational calendar window. Dates outside this range are sentinel
 # values published by the PNCP and never represent a real event.
 CALENDAR_START = pd.Timestamp("2000-01-01")
-CALENDAR_END = pd.Timestamp("2035-12-31")
+CALENDAR_END = pd.Timestamp("2027-12-31")
 
 
 def sanitize_date_window(series: pd.Series, column: str) -> pd.Series:
