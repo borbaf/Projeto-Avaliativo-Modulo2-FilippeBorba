@@ -1,0 +1,14 @@
+.venv/
+venv/
+.git/
+.github/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/raw/
+output/
+reports/
+docs/evidencias/
+*.zip
+*.log

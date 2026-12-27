@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 100
+extend-exclude = [".venv", "data", "output", "reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# E501 is delegated to ruff format, so the lint gate does not double-count layout.
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
