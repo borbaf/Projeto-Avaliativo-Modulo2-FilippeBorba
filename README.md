@@ -375,6 +375,13 @@ powershell -ExecutionPolicy Bypass -File ./00_setup.ps1
 ```
 
 
+On Linux, macOS or Git Bash:
+
+```bash
+bash 00_setup.sh
+```
+
+
 ### Manual steps
 
 **1. Start the database.** The DDL in `01_criar_banco.sql` is mounted in the
